@@ -73,18 +73,6 @@ const Reglamento = () => {
           );
         })}
       </div>
-
-      <div className="mt-20 p-12 bg-f1-black text-white rounded-sm skew-x-[-2deg]">
-        <div className="skew-x-[2deg]">
-          <h3 className="text-2xl font-black italic mb-4">¿TIENES DUDAS?</h3>
-          <p className="text-white/60 mb-8 max-w-2xl">
-            Si tienes alguna pregunta sobre la interpretación del reglamento o quieres reportar un incidente, contacta con la dirección de carrera a través de los canales oficiales.
-          </p>
-          <button className="bg-f1-red text-white px-8 py-3 text-xs font-black uppercase tracking-widest hover:bg-white hover:text-f1-red transition-all">
-            CONTACTAR COMISARIOS
-          </button>
-        </div>
-      </div>
     </motion.div>
   );
 };
