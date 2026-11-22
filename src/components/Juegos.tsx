@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Gamepad2, Trophy, Users, Zap } from 'lucide-react';
+import { Users, Zap } from 'lucide-react';
 import { fetchGames, Game } from '../types';
 
 const Juegos = () => {
@@ -91,37 +91,6 @@ const Juegos = () => {
           ))}
         </div>
       )}
-
-      <div className="mt-24 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-        <div className="order-2 lg:order-1">
-          <h2 className="text-3xl font-black italic tracking-tighter mb-6">
-            SISTEMA DE <span className="text-f1-red">RANKING MUNDIAL</span>
-          </h2>
-          <p className="text-f1-black/60 mb-8 font-medium">
-            Tus tiempos en los simuladores cuentan para el ranking global de Pentekarts. Los mejores pilotos virtuales reciben invitaciones exclusivas para eventos presenciales y pruebas de conducción reales.
-          </p>
-          <div className="space-y-4">
-            {[
-              { icon: Trophy, text: 'Premios mensuales para el Top 3' },
-              { icon: Gamepad2, text: 'Torneos semanales online' },
-              { icon: Zap, text: 'Desbloquea karts exclusivos' }
-            ].map((item, i) => (
-              <div key={i} className="flex items-center gap-4 text-f1-black font-bold uppercase tracking-wider text-sm">
-                <div className="text-f1-red"><item.icon size={18} /></div>
-                {item.text}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="order-1 lg:order-2 bg-f1-black p-4 rounded-sm rotate-2">
-          <img 
-            src="https://picsum.photos/seed/setup/800/600" 
-            alt="Gaming Setup" 
-            className="w-full h-auto rounded-sm -rotate-2"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      </div>
     </motion.div>
   );
 };
