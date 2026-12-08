@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Driver, fetchDriverById, fetchDriverHistory, fetchDrivers, fetchDriverStats, calculateMedian, fetchSeasons } from '../types';
 import { supabase } from '../supabaseClient';
-import { Trophy, Award, MapPin, ChevronLeft, Calendar, Users, GitCompare, X, Search, Hash, Timer, FileText, LineChart as ChartIcon, TrendingUp } from 'lucide-react';
+import { Trophy, Award, MapPin, ChevronLeft, Calendar, Users, GitCompare, X, Search, Hash, Timer, FileText, LineChart as ChartIcon, TrendingUp, Flag } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Dot } from 'recharts';
 
 const DriverProfile = () => {
@@ -15,13 +15,16 @@ const DriverProfile = () => {
   const [driverStats, setDriverStats] = useState({ 
     racesDisputed: 0, 
     lapsLed: 0, 
+    firstLapsLed: 0,
     wins: 0, 
     podiums: 0,
     poles: 0,
     fastestLaps: 0,
     bestPosition: 0,
     averagePosition: '--',
-    medianPosition: '--'
+    medianPosition: '--',
+    totalPoints: 0,
+    pointsPerRace: '--'
   });
   
   // Current season state
@@ -273,7 +276,7 @@ const DriverProfile = () => {
                   </span>
                 </div>
                 <h1 
-                  className="text-6xl lg:text-8xl font-f1-wide font-black italic leading-none mb-6 flex flex-col lg:flex-row lg:gap-4 normal-case"
+                  className="text-6xl lg:text-8xl font-f1-wide font-black italic leading-none mb-6 flex flex-col lg:flex-row lg:flex-wrap lg:items-baseline lg:gap-4 normal-case"
                   style={{ '--team-color': driver.team?.color } as React.CSSProperties}
                 >
                   <span className="text-white text-stroke-team">
@@ -282,6 +285,11 @@ const DriverProfile = () => {
                   <span className="text-[var(--team-color)] text-stroke-white">
                     {driver.name.split(' ').slice(1).join(' ')}
                   </span>
+                  {driver.alias && (
+                    <span className="text-white/75 text-3xl lg:text-5xl font-display font-black italic">
+                      "{driver.alias}"
+                    </span>
+                  )}
                 </h1>
                 
                 <div className="flex flex-wrap justify-center lg:justify-start gap-8">
@@ -467,6 +475,20 @@ const DriverProfile = () => {
                   <span className="block text-[10px] font-black opacity-40 uppercase">POSICIÓN MEDIANA</span>
                   <span className="text-2xl font-f1-bold italic">
                     {driverStats.medianPosition !== undefined && driverStats.medianPosition !== '--' ? driverStats.medianPosition : '--'}
+                  </span>
+                </div>
+                <div className="bg-f1-black/5 p-4 rounded-sm text-center">
+                  <Trophy size={24} className="mx-auto mb-2 text-f1-red" />
+                  <span className="block text-[10px] font-black opacity-40 uppercase">PUNTOS / CARRERA</span>
+                  <span className="text-2xl font-f1-bold italic">
+                    {driverStats.pointsPerRace}
+                  </span>
+                </div>
+                <div className="bg-f1-black/5 p-4 rounded-sm text-center">
+                  <Flag size={24} className="mx-auto mb-2 text-f1-red" />
+                  <span className="block text-[10px] font-black opacity-40 uppercase">1ª VUELTA LIDERADA</span>
+                  <span className="text-2xl font-f1-bold italic">
+                    {driverStats.firstLapsLed || '--'}
                   </span>
                 </div>
               </div>
