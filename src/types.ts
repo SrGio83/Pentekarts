@@ -9,6 +9,7 @@ export interface Season {
 export interface Driver {
   id: number;
   name: string;
+  alias?: string;
   teamId: number;
   points: number;
   rank: number;
@@ -155,6 +156,7 @@ export const fetchDriverById = async (id: number): Promise<Driver | null> => {
   return {
     id: driverBase.id,
     name: `${driverBase.first_name} ${driverBase.last_name || ''}`.trim(),
+    alias: driverBase.alias_name?.trim() || undefined,
     teamId: latestEntry ? Number(latestEntry.team_id) : 0,
     points: latestEntry ? latestEntry.points : 0,
     rank: latestEntry ? latestEntry.rank : 0,
@@ -360,6 +362,7 @@ export const fetchDrivers = async (seasonYear?: string): Promise<Driver[]> => {
     drivers (
       first_name,
       last_name,
+      alias_name,
       image_url
     ),
     seasons (
@@ -429,6 +432,7 @@ export const fetchDrivers = async (seasonYear?: string): Promise<Driver[]> => {
     return {
       id: dId,
       name: `${sd.drivers?.first_name || ''} ${sd.drivers?.last_name || ''}`.trim() || 'Piloto Desconocido',
+      alias: sd.drivers?.alias_name?.trim() || undefined,
       teamId: Number(sd.team_id || 0),
       points: calculatedPoints,
       rank: 0, // Assigned after sorting
@@ -885,16 +889,17 @@ export const fetchGlobalStatistics = async () => {
   // 1. Laps Led
   const { data: lapsLedData, error: lapsError } = await supabase
     .from('session_laps')
-    .select('driver_id, drivers(first_name, last_name)')
+    .select('driver_id, lap_number, drivers(first_name, last_name)')
     .eq('lap_position', 1);
 
-  // 2. Session Positions & Fastest Laps & Races Disputed & Overtakes
+  // 2. Session Positions & Fastest Laps & Races Disputed & Overtakes & Points
   const { data: resultsData, error: resultsError } = await supabase
     .from('race_results')
     .select(`
       driver_id,
       position,
       grid_position,
+      points_earned,
       fastest_lap,
       drivers(first_name, last_name),
       race_sessions(name),
@@ -1088,6 +1093,33 @@ export const fetchDriverStats = async (driverId: number) => {
     console.error('Error fetching laps led:', lapsError);
   }
 
+  // 4. Count first laps led (lap_position = 1 and lap_number = 1)
+  const { count: firstLapsLed, error: firstLapsError } = await supabase
+    .from('session_laps')
+    .select('*', { count: 'exact', head: true })
+    .eq('driver_id', driverId)
+    .eq('lap_position', 1)
+    .eq('lap_number', 1);
+
+  if (firstLapsError) {
+    console.error('Error fetching first laps led:', firstLapsError);
+  }
+
+  // 5. Total points earned across all sessions
+  const { data: pointsResults, error: pointsError } = await supabase
+    .from('race_results')
+    .select('points_earned')
+    .eq('driver_id', driverId);
+
+  if (pointsError) {
+    console.error('Error fetching total points:', pointsError);
+  }
+
+  const totalPointsEarned = (pointsResults || []).reduce((sum, r) => sum + Number(r.points_earned || 0), 0);
+  const pointsPerRace = carreraResults.length > 0
+    ? (totalPointsEarned / carreraResults.length).toFixed(1)
+    : '--';
+
   const positions = carreraResults.map(r => r.position).filter(p => p > 0);
   const bestPosition = positions.length > 0 ? Math.min(...positions) : 0;
   const fastestLaps = carreraResults.filter(r => r.fastest_lap === true).length;
@@ -1103,10 +1135,13 @@ export const fetchDriverStats = async (driverId: number) => {
     podiums: carreraResults.filter(r => r.position >= 1 && r.position <= 3).length,
     poles,
     lapsLed: lapsLed || 0,
+    firstLapsLed: firstLapsLed || 0,
     fastestLaps,
     bestPosition,
     averagePosition,
-    medianPosition
+    medianPosition,
+    totalPoints: totalPointsEarned,
+    pointsPerRace
   };
 };
 
