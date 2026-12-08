@@ -14,6 +14,7 @@ const Statistics = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<{
     lapsLed: StatEntry[];
+    firstLapsLed: StatEntry[];
     fastestLaps: StatEntry[];
     racesDisputed: StatEntry[];
     winsByCircuit: StatEntry[];
@@ -22,11 +23,14 @@ const Statistics = () => {
     winsPerRace: StatEntry[];
     podiums: StatEntry[];
     podiumsPerRace: StatEntry[];
+    totalPoints: StatEntry[];
+    pointsPerRace: StatEntry[];
     carreraPositions: StatEntry[];
     clasificacionPositions: StatEntry[];
     overtakes: StatEntry[];
   }>({
     lapsLed: [],
+    firstLapsLed: [],
     fastestLaps: [],
     racesDisputed: [],
     winsByCircuit: [],
@@ -35,6 +39,8 @@ const Statistics = () => {
     winsPerRace: [],
     podiums: [],
     podiumsPerRace: [],
+    totalPoints: [],
+    pointsPerRace: [],
     carreraPositions: [],
     clasificacionPositions: [],
     overtakes: []
@@ -44,14 +50,24 @@ const Statistics = () => {
     const loadStats = async () => {
       const data = await fetchGlobalStatistics();
       
-      // Process Laps Led
+      // Process Laps Led & First Laps Led (lap_position = 1 and lap_number = 1)
       const lapsLedMap = new Map();
+      const firstLapsLedMap = new Map();
       data.lapsLed.forEach((lap: any) => {
         const driver = lap.drivers;
+        if (!driver) return;
         const name = `${driver.first_name} ${driver.last_name}`;
         lapsLedMap.set(lap.driver_id, { name, count: (lapsLedMap.get(lap.driver_id)?.count || 0) + 1 });
+        if (lap.lap_number === 1) {
+          firstLapsLedMap.set(lap.driver_id, { name, count: (firstLapsLedMap.get(lap.driver_id)?.count || 0) + 1 });
+        }
       });
       const lapsLed = Array.from(lapsLedMap.entries())
+        .map(([id, data]) => ({ id, name: data.name, value: data.count }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 10);
+
+      const firstLapsLed = Array.from(firstLapsLedMap.entries())
         .map(([id, data]) => ({ id, name: data.name, value: data.count }))
         .sort((a, b) => b.value - a.value)
         .slice(0, 10);
@@ -63,6 +79,7 @@ const Statistics = () => {
       const polePositionsMap = new Map();
       const totalWinsMap = new Map();
       const podiumsMap = new Map();
+      const totalPointsMap = new Map();
       const carreraPositionsMap = new Map();
       const clasificacionPositionsMap = new Map();
       const overtakesMap = new Map();
@@ -100,6 +117,15 @@ const Statistics = () => {
               count: (overtakesMap.get(res.driver_id)?.count || 0) + diff
             });
           }
+        }
+
+        // Total Points Earned
+        const pts = Number(res.points_earned || 0);
+        if (pts > 0) {
+          totalPointsMap.set(res.driver_id, {
+            name,
+            count: (totalPointsMap.get(res.driver_id)?.count || 0) + pts
+          });
         }
 
         // Fastest Laps
@@ -235,8 +261,33 @@ const Statistics = () => {
         .sort((a, b) => b.value - a.value)
         .slice(0, 10);
 
+      const totalPoints = Array.from(totalPointsMap.entries())
+        .map(([id, data]) => ({ id, name: data.name, value: data.count }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 10);
+
+      const pointsPerRace = Array.from(racesDisputedMap.entries())
+        .map(([driverId, raceData]) => {
+          const pts = totalPointsMap.get(driverId)?.count || 0;
+          const races = raceData.count;
+          const ratio = races > 0 ? pts / races : 0;
+          return {
+            id: driverId,
+            name: raceData.name,
+            pts,
+            races,
+            ratio,
+            value: ratio.toFixed(1),
+            subtext: `${pts} puntos en ${races} carreras`
+          };
+        })
+        .filter(d => d.pts > 0)
+        .sort((a, b) => b.ratio - a.ratio || b.pts - a.pts || b.races - a.races)
+        .slice(0, 10);
+
       setStats({ 
         lapsLed, 
+        firstLapsLed,
         fastestLaps, 
         racesDisputed, 
         winsByCircuit, 
@@ -245,6 +296,8 @@ const Statistics = () => {
         winsPerRace,
         podiums,
         podiumsPerRace,
+        totalPoints,
+        pointsPerRace,
         carreraPositions, 
         clasificacionPositions, 
         overtakes
@@ -352,9 +405,27 @@ const Statistics = () => {
             unit="POLES" 
           />
           <StatCard 
+            title="Puntos Totales" 
+            icon={Trophy} 
+            data={stats.totalPoints} 
+            unit="PTS" 
+          />
+          <StatCard 
+            title="Puntos por Carrera" 
+            icon={Percent} 
+            data={stats.pointsPerRace} 
+            unit="PTS/C" 
+          />
+          <StatCard 
             title="Vueltas Lideradas" 
             icon={Flag} 
             data={stats.lapsLed} 
+            unit="VUELTAS" 
+          />
+          <StatCard 
+            title="Primeras Vueltas Lideradas" 
+            icon={Flag} 
+            data={stats.firstLapsLed} 
             unit="VUELTAS" 
           />
           <StatCard 
