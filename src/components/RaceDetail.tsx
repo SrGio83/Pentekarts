@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails } from '../types';
-import { ChevronLeft, MapPin, Calendar, ExternalLink, Info, Flag, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Calendar, ExternalLink, Info, Flag, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { fetchDrivers, Driver } from '../types';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -26,6 +26,7 @@ const RaceDetail = () => {
   const [showLapChart, setShowLapChart] = useState(false);
   const [hoveredDriver, setHoveredDriver] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [sameCircuitRaces, setSameCircuitRaces] = useState<Race[]>([]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -35,12 +36,29 @@ const RaceDetail = () => {
 
   useEffect(() => {
     const loadData = async () => {
+      setLoading(true);
+      setCompareMode(false);
+      setCompareDriverIds([]);
+      setActiveSessionId(null);
+      setSessions([]);
+      setResults({});
+      setBestLaps({ raceBestLaps: [], qualyBestLaps: [] });
+      setSameCircuitRaces([]);
+      window.scrollTo(0, 0);
+
       const races = await fetchRaces();
       const numericId = Number(id);
       const foundRace = races.find(r => r.id === numericId);
       
       if (foundRace) {
         setRace(foundRace);
+
+        if (foundRace.circuit_id) {
+          const related = races
+            .filter(r => r.circuit_id === foundRace.circuit_id && r.id !== foundRace.id)
+            .sort((a, b) => new Date(b.rawDate || b.race_date || 0).getTime() - new Date(a.rawDate || a.race_date || 0).getTime());
+          setSameCircuitRaces(related);
+        }
         
         // Fetch drivers info for the season to get team logos/colors
         if (foundRace.seasonYear) {
@@ -102,10 +120,13 @@ const RaceDetail = () => {
     
     const sessionResults = results[activeSessionId];
     const activeSession = sessions.find(s => s.id === activeSessionId);
+    const hasTimeGap = sessionResults.some(r => r.time_gap !== null && r.time_gap !== undefined && String(r.time_gap).trim() !== '');
     
     let text = `RESULTADOS: ${race.name.toUpperCase()} - ${activeSession?.name.toUpperCase()}\n`;
     text += `Fecha: ${race.date} | Ubicación: ${race.location}\n\n`;
-    text += "POS | PILOTO               | KART | TIEMPO/DIF  | MEJOR VTA  | PUNTOS\n";
+    text += hasTimeGap
+      ? "POS | PILOTO               | KART | TIEMPO/DIF  | MEJOR VTA  | PUNTOS\n"
+      : "POS | PILOTO               | KART | MEJOR VTA  | PUNTOS\n";
     text += "----------------------------------------------------------------------\n";
     
     sessionResults.forEach(res => {
@@ -117,7 +138,9 @@ const RaceDetail = () => {
       const best = (res.best_lap || '--:--.---').padEnd(10);
       const pts = res.points_earned || 0;
       
-      text += `${pos} | ${name} | ${kart} | ${time} | ${best} | ${pts}\n`;
+      text += hasTimeGap
+        ? `${pos} | ${name} | ${kart} | ${time} | ${best} | ${pts}\n`
+        : `${pos} | ${name} | ${kart} | ${best} | ${pts}\n`;
     });
     
     navigator.clipboard.writeText(text).then(() => {
@@ -151,6 +174,23 @@ const RaceDetail = () => {
     };
     loadAllLaps();
   }, [activeSessionId]);
+
+  const getVideoUrl = (video: Video) => {
+    if (!video) return '#';
+    if (video.youtube_id) {
+      if (video.youtube_id.startsWith('http://') || video.youtube_id.startsWith('https://')) {
+        return video.youtube_id;
+      }
+      return `https://www.youtube.com/watch?v=${video.youtube_id}`;
+    }
+    if (video.url) {
+      if (video.url.startsWith('http://') || video.url.startsWith('https://')) {
+        return video.url;
+      }
+      return `https://www.youtube.com/watch?v=${video.url}`;
+    }
+    return '#';
+  };
 
   const canShowLapChart = allSessionLaps.length > 0 && allSessionLaps.every(lap => lap.lap_position !== null);
 
@@ -338,6 +378,42 @@ const RaceDetail = () => {
         </div>
       </div>
 
+      {/* Other Races at the Same Circuit */}
+      {sameCircuitRaces.length > 0 && (
+        <div className="mb-24">
+          <h3 className="text-2xl font-f1-wide italic font-black uppercase tracking-tighter mb-8 border-b-2 border-f1-red pb-4">
+            OTRAS CARRERAS EN ESTE CIRCUITO
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {sameCircuitRaces.map((otherRace) => (
+              <Link
+                key={otherRace.id}
+                to={`/carrera/${otherRace.id}`}
+                className="group bg-white p-6 rounded-sm border border-f1-black/10 hover:border-f1-red transition-all shadow-sm hover:shadow-md flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="bg-f1-red text-white text-[9px] font-black px-2 py-0.5 rounded-sm uppercase tracking-widest">
+                      TEMPORADA {otherRace.seasonYear}
+                    </span>
+                    <span className="text-[10px] font-bold opacity-40 uppercase tracking-widest">
+                      {otherRace.status === 'completed' ? 'FINALIZADO' : 'PRÓXIMO'}
+                    </span>
+                  </div>
+                  <h4 className="text-lg font-display font-black italic uppercase tracking-tight group-hover:text-f1-red transition-colors truncate">
+                    {otherRace.name}
+                  </h4>
+                  <p className="text-xs font-bold text-f1-black/50 flex items-center gap-1.5 mt-1">
+                    <Calendar size={12} className="text-f1-red shrink-0" /> {otherRace.date}
+                  </p>
+                </div>
+                <ChevronRight size={20} className="text-f1-black/20 group-hover:text-f1-red group-hover:translate-x-1 transition-all shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Historical Best Laps Section */}
       {(bestLaps.raceBestLaps.length > 0 || bestLaps.qualyBestLaps.length > 0) && (
         <div className="mb-24">
@@ -465,7 +541,7 @@ const RaceDetail = () => {
               {sessionVideos[activeSessionId]?.map(video => (
                 <a
                   key={video.id}
-                  href={video.url}
+                  href={getVideoUrl(video)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 bg-f1-black text-white px-4 py-2 rounded-sm font-black uppercase tracking-widest text-[10px] hover:bg-f1-red transition-colors"
@@ -502,19 +578,38 @@ const RaceDetail = () => {
                     const isRaceSession = activeSession?.name.toLowerCase().includes('carrera');
                     const hasBestLap = sessionResults.some(r => r.best_lap);
                     const hasKart = sessionResults.some(r => r.kart_number);
+                    const hasTimeGap = sessionResults.some(
+                      r => r.time_gap !== null && r.time_gap !== undefined && String(r.time_gap).trim() !== ''
+                    );
+                    const posLeftClass = compareMode ? 'left-11' : 'left-0';
+                    const driverLeftClass = compareMode ? 'left-[100px]' : 'left-14';
+                    const totalCols =
+                      (compareMode ? 1 : 0) +
+                      2 +
+                      (hasKart ? 1 : 0) +
+                      (hasTimeGap ? 1 : 0) +
+                      (hasBestLap ? 1 : 0) +
+                      (isRaceSession ? 2 : 0) +
+                      1;
 
                     return (
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-f1-black text-white font-black uppercase text-[10px] tracking-widest">
-                            {compareMode && <th className="p-4 w-10"></th>}
-                            <th className="p-4"><Hash size={14} /></th>
-                            <th className="p-4">PILOTO</th>
-                            {hasKart && <th className="p-4">KART</th>}
-                            <th className="p-4">TIEMPO / DIF.</th>
-                            {hasBestLap && <th className="p-4">MEJOR VUELTA</th>}
-                            {isRaceSession && <th className="p-4">PARRILLA</th>}
-                            {isRaceSession && <th className="p-4 text-right">PUNTOS</th>}
+                            {compareMode && (
+                              <th className="p-3 w-11 min-w-[44px] sticky left-0 z-20 bg-f1-black"></th>
+                            )}
+                            <th className={`p-3 w-14 min-w-[56px] sticky ${posLeftClass} z-20 bg-f1-black`}>
+                              <Hash size={14} className="mx-auto" />
+                            </th>
+                            <th className={`p-3 md:p-4 sticky ${driverLeftClass} z-20 bg-f1-black border-r border-white/10 whitespace-nowrap`}>
+                              PILOTO
+                            </th>
+                            {hasKart && <th className="p-4 whitespace-nowrap">KART</th>}
+                            {hasTimeGap && <th className="p-4 whitespace-nowrap">TIEMPO / DIF.</th>}
+                            {hasBestLap && <th className="p-4 whitespace-nowrap">MEJOR VUELTA</th>}
+                            {isRaceSession && <th className="p-4 whitespace-nowrap">PARRILLA</th>}
+                            {isRaceSession && <th className="p-4 text-right whitespace-nowrap">PUNTOS</th>}
                             <th className="p-4"></th>
                           </tr>
                         </thead>
@@ -522,15 +617,19 @@ const RaceDetail = () => {
                           {sessionResults.length > 0 ? (
                             sessionResults.map((res, idx) => {
                               const driverName = `${(res as any).drivers?.first_name} ${(res as any).drivers?.last_name}`;
+                              const isSelected = compareMode && compareDriverIds.includes(res.driver_id);
+                              const stickyCellBg = isSelected
+                                ? 'bg-[#fef2f2]'
+                                : 'bg-white group-hover:bg-[#f3f3f4]';
                               return (
                                 <tr 
                                   key={res.id || idx} 
                                   className={`border-b border-f1-black/5 hover:bg-f1-black/5 transition-colors group ${
-                                    compareMode && compareDriverIds.includes(res.driver_id) ? 'bg-f1-red/5' : ''
+                                    isSelected ? 'bg-f1-red/5' : 'bg-white'
                                   }`}
                                 >
                                   {compareMode && (
-                                    <td className="p-4">
+                                    <td className={`p-3 w-11 min-w-[44px] sticky left-0 z-20 transition-colors ${stickyCellBg}`}>
                                       <input 
                                         type="checkbox" 
                                         checked={compareDriverIds.includes(res.driver_id)}
@@ -539,22 +638,22 @@ const RaceDetail = () => {
                                       />
                                     </td>
                                   )}
-                                  <td className="p-4">
-                                    <span className={`w-8 h-8 flex items-center justify-center font-black italic text-lg ${
+                                  <td className={`p-3 w-14 min-w-[56px] sticky ${posLeftClass} z-20 transition-colors ${stickyCellBg}`}>
+                                    <span className={`w-8 h-8 mx-auto flex items-center justify-center font-black italic text-lg ${
                                       res.position === 1 ? 'text-f1-red' : 'text-f1-black/40'
                                     }`}>
                                       {res.position}
                                     </span>
                                   </td>
-                                  <td className="p-4">
-                                    <div className="flex items-center gap-3 relative group/driver">
-                                      <div className="w-1 h-8 bg-f1-red opacity-0 group-hover:opacity-100 transition-opacity" />
+                                  <td className={`p-3 md:p-4 sticky ${driverLeftClass} z-20 hover:z-40 border-r border-f1-black/10 transition-colors ${stickyCellBg}`}>
+                                    <div className="flex items-center gap-2 md:gap-3 relative group/driver">
+                                      <div className="w-1 h-8 bg-f1-red opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                                       <div className="relative">
-                                        <p className="font-f1-bold italic tracking-tighter text-lg leading-none cursor-default">
+                                        <p className="font-f1-bold italic tracking-tighter text-base md:text-lg leading-none cursor-default whitespace-nowrap">
                                           {driverName}
                                         </p>
                                         {res.fastest_lap && (
-                                          <span className="text-[8px] font-black uppercase text-f1-red flex items-center gap-1 mt-1">
+                                          <span className="text-[8px] font-black uppercase text-f1-red flex items-center gap-1 mt-1 whitespace-nowrap">
                                             <Timer size={10} /> VUELTA RÁPIDA
                                           </span>
                                         )}
@@ -563,7 +662,7 @@ const RaceDetail = () => {
                                         <motion.div 
                                           initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                           whileHover={{ opacity: 1, y: 0, scale: 1 }}
-                                          className="absolute left-0 top-full mt-2 z-30 opacity-0 pointer-events-none group-hover/driver:opacity-100 group-hover/driver:pointer-events-auto transition-all duration-200"
+                                          className="absolute left-0 top-full mt-2 z-50 opacity-0 pointer-events-none group-hover/driver:opacity-100 group-hover/driver:pointer-events-auto transition-all duration-200"
                                         >
                                           {(() => {
                                             const driverDetail = driversInfo.find(d => d.id === res.driver_id);
@@ -613,25 +712,27 @@ const RaceDetail = () => {
                                     </div>
                                   </td>
                                   {hasKart && (
-                                    <td className="p-4 font-bold text-f1-black/60">
+                                    <td className="p-4 font-bold text-f1-black/60 whitespace-nowrap">
                                       #{res.kart_number}
                                     </td>
                                   )}
-                                  <td className="p-4 font-mono text-sm text-f1-black/60">
-                                    {res.time_gap || '--:--.---'}
-                                  </td>
+                                  {hasTimeGap && (
+                                    <td className="p-4 font-mono text-sm text-f1-black/60 whitespace-nowrap">
+                                      {res.time_gap || '--:--.---'}
+                                    </td>
+                                  )}
                                   {hasBestLap && (
-                                    <td className="p-4 font-mono text-sm text-f1-red font-bold">
+                                    <td className="p-4 font-mono text-sm text-f1-red font-bold whitespace-nowrap">
                                       {res.best_lap || '--:--.---'}
                                     </td>
                                   )}
                                   {isRaceSession && (
-                                    <td className="p-4 text-sm font-bold text-f1-black/40">
+                                    <td className="p-4 text-sm font-bold text-f1-black/40 whitespace-nowrap">
                                       {res.grid_position ? `P${res.grid_position}` : '-'}
                                     </td>
                                   )}
                                   {isRaceSession && (
-                                    <td className="p-4 text-right">
+                                    <td className="p-4 text-right whitespace-nowrap">
                                       <span className="inline-block bg-f1-black/5 px-3 py-1 rounded-sm font-f1-bold italic text-lg">
                                         {res.points_earned}
                                       </span>
@@ -651,7 +752,7 @@ const RaceDetail = () => {
                             })
                           ) : (
                             <tr>
-                              <td colSpan={compareMode ? 9 : 8} className="p-12 text-center text-f1-black/40 font-bold uppercase tracking-widest">
+                              <td colSpan={totalCols} className="p-12 text-center text-f1-black/40 font-bold uppercase tracking-widest">
                                 No hay resultados disponibles para esta sesión
                               </td>
                             </tr>
