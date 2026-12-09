@@ -57,6 +57,7 @@ export interface Race {
     turns?: number;
     lap_record?: string;
     circuit_type?: string;
+    ubication?: string | null;
   };
 }
 
@@ -536,7 +537,7 @@ export const fetchRaces = async (seasonYear?: string): Promise<Race[]> => {
 export const fetchCircuitDetails = async (circuitId: number) => {
   const { data, error } = await supabase
     .from('circuits')
-    .select('length_m, turns, lap_record, circuit_type')
+    .select('length_m, turns, lap_record, circuit_type, ubication')
     .eq('id', circuitId)
     .single();
 
