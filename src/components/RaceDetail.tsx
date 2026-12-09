@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails } from '../types';
-import { ChevronLeft, ChevronRight, MapPin, Calendar, ExternalLink, Info, Flag, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Calendar, ExternalLink, Info, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { fetchDrivers, Driver } from '../types';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -295,9 +295,25 @@ const RaceDetail = () => {
                 WEB OFICIAL <ExternalLink size={16} />
               </a>
             )}
-            <button className="inline-flex items-center gap-2 border-2 border-f1-black px-6 py-3 rounded-sm font-black uppercase tracking-widest hover:bg-f1-black hover:text-white transition-colors">
-              RESULTADOS <Flag size={16} />
-            </button>
+            {race.circuit_details?.ubication ? (
+              <a
+                href={race.circuit_details.ubication}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 border-2 border-f1-black px-6 py-3 rounded-sm font-black uppercase tracking-widest hover:bg-f1-black hover:text-white transition-colors"
+              >
+                MAPA <MapPin size={16} />
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Ubicación no disponible"
+                className="inline-flex items-center gap-2 border-2 border-f1-black/20 text-f1-black/30 px-6 py-3 rounded-sm font-black uppercase tracking-widest cursor-not-allowed"
+              >
+                MAPA <MapPin size={16} />
+              </button>
+            )}
           </div>
         </div>
 
