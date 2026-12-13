@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Trophy, Calendar, Users, Home, Info, Play, Gamepad2, Settings, Menu, X, Award } from 'lucide-react';
+import { Trophy, Calendar, Users, Home, Info, Play, Gamepad2, Menu, X, Award, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 const Navbar = () => {
@@ -11,6 +11,7 @@ const Navbar = () => {
     { name: 'Inicio', path: '/', icon: Home },
     { name: 'Equipos y Pilotos', path: '/equipos', icon: Users },
     { name: 'Calendario', path: '/calendario', icon: Calendar },
+    { name: 'Circuitos', path: '/circuitos', icon: MapPin },
     { name: 'Clasificación', path: '/clasificacion', icon: Trophy },
     { name: 'Estadísticas', path: '/estadisticas', icon: Award },
     { name: 'Reglamento', path: '/reglamento', icon: Info },
@@ -39,12 +40,14 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.path;
+              const isActive =
+                location.pathname === item.path ||
+                (item.path === '/circuitos' && location.pathname.startsWith('/circuito/'));
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
+                  className={`px-2.5 lg:px-3.5 py-2 text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 whitespace-nowrap ${
                     isActive ? 'text-white border-b-2 border-white' : 'text-white/70 hover:text-white'
                   }`}
                 >
@@ -80,7 +83,9 @@ const Navbar = () => {
             <div className="px-4 py-4 space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = location.pathname === item.path;
+                const isActive =
+                  location.pathname === item.path ||
+                  (item.path === '/circuitos' && location.pathname.startsWith('/circuito/'));
                 return (
                   <Link
                     key={item.path}
