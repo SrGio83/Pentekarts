@@ -61,6 +61,23 @@ export interface Race {
   };
 }
 
+export interface Circuit {
+  id: number;
+  name: string;
+  location?: string | null;
+  country?: string | null;
+  length_km?: number | null;
+  length_m?: number | null;
+  turns?: number | null;
+  lap_record?: string | null;
+  lap_record_time?: string | null;
+  lap_record_driver?: string | null;
+  map_image_url?: string | null;
+  description?: string | null;
+  circuit_type?: string | null;
+  ubication?: string | null;
+}
+
 export interface RaceSession {
   id: number;
   race_id: number;
@@ -543,6 +560,33 @@ export const fetchCircuitDetails = async (circuitId: number) => {
 
   if (error) {
     console.error('Error fetching circuit details:', error);
+    return null;
+  }
+  return data;
+};
+
+export const fetchCircuits = async (): Promise<Circuit[]> => {
+  const { data, error } = await supabase
+    .from('circuits')
+    .select('*')
+    .order('name', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching circuits:', error);
+    return [];
+  }
+  return data || [];
+};
+
+export const fetchCircuitById = async (circuitId: number): Promise<Circuit | null> => {
+  const { data, error } = await supabase
+    .from('circuits')
+    .select('*')
+    .eq('id', circuitId)
+    .single();
+
+  if (error) {
+    console.error('Error fetching circuit by id:', error);
     return null;
   }
   return data;
