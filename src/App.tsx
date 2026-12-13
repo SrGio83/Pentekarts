@@ -12,6 +12,8 @@ import TeamDetail from './components/TeamDetail';
 import RaceDetail from './components/RaceDetail';
 import DriverProfile from './components/DriverProfile';
 import Statistics from './components/Statistics';
+import Circuits from './components/Circuits';
+import CircuitDetail from './components/CircuitDetail';
 import { motion, AnimatePresence } from 'motion/react';
 
 const Footer = () => (
@@ -50,7 +52,7 @@ const Footer = () => (
           <h4 className="text-xs font-black uppercase tracking-widest mb-6 text-f1-black/60">INFORMACIÓN</h4>
           <ul className="space-y-4 text-sm font-bold uppercase tracking-wider">
             <li><Link to="/reglamento" className="hover:text-f1-red transition-colors text-f1-black">Reglamento</Link></li>
-            <li><Link to="/calendario" className="hover:text-f1-red transition-colors text-f1-black">Circuitos</Link></li>
+            <li><Link to="/circuitos" className="hover:text-f1-red transition-colors text-f1-black">Circuitos</Link></li>
             <li><Link to="#" className="hover:text-f1-red transition-colors text-f1-black">Contacto</Link></li>
             <li><Link to="#" className="hover:text-f1-red transition-colors text-f1-black">Privacidad</Link></li>
           </ul>
@@ -98,6 +100,8 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/equipos" element={<Teams />} />
               <Route path="/calendario" element={<Schedule />} />
+              <Route path="/circuitos" element={<Circuits />} />
+              <Route path="/circuito/:id" element={<CircuitDetail />} />
               <Route path="/clasificacion" element={<Standings />} />
               <Route path="/reglamento" element={<Reglamento />} />
               <Route path="/videos" element={<Videos />} />
