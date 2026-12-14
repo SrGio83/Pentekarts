@@ -1,26 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { Circuit, Race, fetchCircuits, fetchRaces } from '../types';
+import { Circuit, Race, fetchCircuits, fetchRaces, fetchCircuitsBestTimes } from '../types';
 import { MapPin, ChevronRight, Flag, Timer, Hash } from 'lucide-react';
 
 const Circuits = () => {
   const [circuits, setCircuits] = useState<Circuit[]>([]);
   const [raceCounts, setRaceCounts] = useState<Record<number, number>>({});
+  const [bestTimes, setBestTimes] = useState<Record<number, { time: string; driver: string; year: string }>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([fetchCircuits(), fetchRaces()]).then(([circuitsData, racesData]) => {
-      setCircuits(circuitsData);
-      const counts: Record<number, number> = {};
-      (racesData as Race[]).forEach((r) => {
-        if (r.circuit_id) {
-          counts[r.circuit_id] = (counts[r.circuit_id] || 0) + 1;
-        }
-      });
-      setRaceCounts(counts);
-      setLoading(false);
-    });
+    Promise.all([fetchCircuits(), fetchRaces(), fetchCircuitsBestTimes()]).then(
+      ([circuitsData, racesData, bestTimesData]) => {
+        const counts: Record<number, number> = {};
+        (racesData as Race[]).forEach((r) => {
+          if (r.circuit_id) {
+            counts[r.circuit_id] = (counts[r.circuit_id] || 0) + 1;
+          }
+        });
+
+        const sortedCircuits = [...circuitsData].sort((a, b) => {
+          const countDiff = (counts[b.id] || 0) - (counts[a.id] || 0);
+          if (countDiff !== 0) return countDiff;
+          return a.name.localeCompare(b.name);
+        });
+
+        setCircuits(sortedCircuits);
+        setRaceCounts(counts);
+        setBestTimes(bestTimesData);
+        setLoading(false);
+      }
+    );
   }, []);
 
   return (
@@ -52,7 +63,7 @@ const Circuits = () => {
               : circuit.length_km
                 ? `${Math.round(circuit.length_km * 1000)} m`
                 : null;
-            const lapRecordDisplay = circuit.lap_record || circuit.lap_record_time;
+            const bestTimeDisplay = bestTimes[circuit.id]?.time;
             const racesCount = raceCounts[circuit.id] || 0;
 
             return (
@@ -64,22 +75,13 @@ const Circuits = () => {
                 viewport={{ once: true }}
                 className="flex flex-col md:flex-row items-center gap-6 p-6 rounded-sm border-l-4 border-f1-red bg-white hover:bg-f1-black/5 shadow-md transition-all"
               >
-                <div className="flex-shrink-0 w-24 text-center">
-                  <span className="block text-3xl font-display font-black italic text-f1-black">
-                    {index + 1}
-                  </span>
-                  <span className="text-[10px] font-black opacity-40 uppercase tracking-widest text-f1-black">
-                    CIRCUITO
-                  </span>
-                </div>
-
-                {circuit.map_image_url && (
+                {circuit.logo_url && (
                   <Link
                     to={`/circuito/${circuit.id}`}
-                    className="flex-shrink-0 w-28 h-16 bg-f1-black/5 rounded-sm p-2 flex items-center justify-center border border-f1-black/5 hover:border-f1-red/40 transition-colors"
+                    className="flex-shrink-0 w-28 h-20 bg-white rounded-sm p-2 flex items-center justify-center border border-f1-black/10 hover:border-f1-red/40 transition-colors"
                   >
                     <img
-                      src={circuit.map_image_url}
+                      src={circuit.logo_url}
                       alt={circuit.name}
                       className="max-w-full max-h-full object-contain"
                       referrerPolicy="no-referrer"
@@ -120,10 +122,10 @@ const Circuits = () => {
                         {circuit.turns} curvas
                       </div>
                     )}
-                    {lapRecordDisplay && (
+                    {bestTimeDisplay && (
                       <div className="flex items-center gap-1.5">
                         <Timer size={14} className="text-f1-red" />
-                        Récord: {lapRecordDisplay}
+                        Mejor tiempo: {bestTimeDisplay}
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 text-f1-black/40 font-bold text-xs uppercase tracking-wider">
