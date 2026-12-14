@@ -55,9 +55,9 @@ export interface Race {
   circuit_details?: {
     length_m?: number;
     turns?: number;
-    lap_record?: string;
     circuit_type?: string;
     ubication?: string | null;
+    logo_url?: string | null;
   };
 }
 
@@ -69,10 +69,8 @@ export interface Circuit {
   length_km?: number | null;
   length_m?: number | null;
   turns?: number | null;
-  lap_record?: string | null;
-  lap_record_time?: string | null;
-  lap_record_driver?: string | null;
   map_image_url?: string | null;
+  logo_url?: string | null;
   description?: string | null;
   circuit_type?: string | null;
   ubication?: string | null;
@@ -554,7 +552,7 @@ export const fetchRaces = async (seasonYear?: string): Promise<Race[]> => {
 export const fetchCircuitDetails = async (circuitId: number) => {
   const { data, error } = await supabase
     .from('circuits')
-    .select('length_m, turns, lap_record, circuit_type, ubication')
+    .select('length_m, turns, circuit_type, ubication, logo_url')
     .eq('id', circuitId)
     .single();
 
@@ -565,10 +563,109 @@ export const fetchCircuitDetails = async (circuitId: number) => {
   return data;
 };
 
+export const parseLapTimeToMs = (timeStr?: string | null): number | null => {
+  if (!timeStr) return null;
+  const s = String(timeStr).trim().replace(',', '.');
+  let m = s.match(/^(\d+)[:.](\d{2})[.:](\d{1,3})$/);
+  if (m) {
+    const mins = parseInt(m[1], 10);
+    const secs = parseInt(m[2], 10);
+    const ms = parseInt(m[3].padEnd(3, '0'), 10);
+    const total = mins * 60000 + secs * 1000 + ms;
+    return total > 0 ? total : null;
+  }
+  m = s.match(/^(\d+)[.:](\d{1,3})$/);
+  if (m) {
+    const secs = parseInt(m[1], 10);
+    const ms = parseInt(m[2].padEnd(3, '0'), 10);
+    const total = secs * 1000 + ms;
+    return total > 0 ? total : null;
+  }
+  return null;
+};
+
+export const getFastestCircuitLap = (bestLaps: { raceBestLaps: any[]; qualyBestLaps: any[] }) => {
+  const candidates = [...(bestLaps.raceBestLaps || []), ...(bestLaps.qualyBestLaps || [])];
+  let best: { time: string; driver: string; year: string; kart?: string; ms: number } | null = null;
+  for (const item of candidates) {
+    const ms = parseLapTimeToMs(item.time);
+    if (ms !== null && (!best || ms < best.ms)) {
+      best = {
+        time: item.time,
+        driver: item.driver,
+        year: item.year,
+        kart: item.kart,
+        ms
+      };
+    }
+  }
+  return best;
+};
+
+export const fetchCircuitsBestTimes = async (): Promise<
+  Record<number, { time: string; driver: string; year: string }>
+> => {
+  try {
+    const { data, error } = await supabase
+      .from('race_results')
+      .select(`
+        best_lap,
+        position,
+        fastest_lap,
+        drivers (first_name, last_name),
+        race_sessions!inner (
+          name,
+          races!inner (
+            circuit_id,
+            season_races (
+              seasons (year)
+            )
+          )
+        )
+      `)
+      .not('best_lap', 'is', null);
+
+    if (error || !data) {
+      console.warn('Error fetching circuits best times:', error);
+      return {};
+    }
+
+    const bestByCircuit: Record<number, { time: string; driver: string; year: string; ms: number }> = {};
+    for (const r of data as any[]) {
+      const cid = r.race_sessions?.races?.circuit_id;
+      const ms = parseLapTimeToMs(r.best_lap);
+      if (!cid || ms === null) continue;
+
+      const sessionName = r.race_sessions?.name || '';
+      const isRaceFastest = sessionName.toLowerCase().startsWith('carrera') && r.fastest_lap === true;
+      const isPole = sessionName === 'Clasificación' && r.position === 1;
+      if (!isRaceFastest && !isPole) continue;
+
+      if (!bestByCircuit[cid] || ms < bestByCircuit[cid].ms) {
+        bestByCircuit[cid] = {
+          time: r.best_lap,
+          driver: r.drivers ? `${r.drivers.first_name} ${r.drivers.last_name}`.trim() : 'Piloto Desconocido',
+          year: r.race_sessions?.races?.season_races?.[0]?.seasons?.year || 'TBD',
+          ms
+        };
+      }
+    }
+
+    const result: Record<number, { time: string; driver: string; year: string }> = {};
+    Object.entries(bestByCircuit).forEach(([cidStr, val]) => {
+      result[Number(cidStr)] = { time: val.time, driver: val.driver, year: val.year };
+    });
+    return result;
+  } catch (err) {
+    console.warn('Exception in fetchCircuitsBestTimes:', err);
+    return {};
+  }
+};
+
 export const fetchCircuits = async (): Promise<Circuit[]> => {
   const { data, error } = await supabase
     .from('circuits')
-    .select('*')
+    .select('id, name, location, country, length_km, length_m, turns, map_image_url, logo_url, description, circuit_type, ubication')
     .order('name', { ascending: true });
 
   if (error) {
@@ -581,7 +678,7 @@ export const fetchCircuits = async (): Promise<Circuit[]> => {
 export const fetchCircuitById = async (circuitId: number): Promise<Circuit | null> => {
   const { data, error } = await supabase
     .from('circuits')
-    .select('*')
+    .select('id, name, location, country, length_km, length_m, turns, map_image_url, logo_url, description, circuit_type, ubication')
     .eq('id', circuitId)
     .single();
 
