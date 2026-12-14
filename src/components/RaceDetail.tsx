@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails } from '../types';
+import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails, getFastestCircuitLap } from '../types';
 import { ChevronLeft, ChevronRight, MapPin, Calendar, ExternalLink, Info, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { fetchDrivers, Driver } from '../types';
@@ -279,9 +279,21 @@ const RaceDetail = () => {
             <h3 className="text-xl italic font-black uppercase mb-4 flex items-center gap-2">
               <Info size={20} className="text-f1-red" /> INFORMACIÓN DEL CIRCUITO
             </h3>
-            <p className="text-f1-black/60 leading-relaxed">
-              {race.description || 'Información detallada sobre el trazado y las características de este Gran Premio. El circuito ofrece un desafío único para los pilotos de Pentekarts.'}
-            </p>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+              {race.circuit_details?.logo_url && (
+                <div className="w-24 h-24 shrink-0 bg-white rounded-sm p-2.5 flex items-center justify-center border border-f1-black/10 shadow-sm">
+                  <img
+                    src={race.circuit_details.logo_url}
+                    alt={`Logo de ${race.name}`}
+                    className="max-w-full max-h-full object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
+              <p className="text-f1-black/60 leading-relaxed m-0">
+                {race.description || 'Información detallada sobre el trazado y las características de este Gran Premio. El circuito ofrece un desafío único para los pilotos de Pentekarts.'}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-4">
@@ -389,8 +401,20 @@ const RaceDetail = () => {
           <p className="text-2xl font-black italic">{race.circuit_details?.turns || '--'}</p>
         </div>
         <div className="bg-white p-8 border-t-4 border-f1-red shadow-sm">
-          <h4 className="text-xs font-black opacity-40 uppercase tracking-widest mb-2">Récord de Vuelta</h4>
-          <p className="text-2xl font-black italic">{race.circuit_details?.lap_record || '--:--.---'}</p>
+          <h4 className="text-xs font-black opacity-40 uppercase tracking-widest mb-2">Mejor Tiempo</h4>
+          {(() => {
+            const bestCircuitLap = getFastestCircuitLap(bestLaps);
+            return (
+              <>
+                <p className="text-2xl font-black italic">{bestCircuitLap?.time || '--:--.---'}</p>
+                {bestCircuitLap?.driver && (
+                  <p className="text-[10px] font-bold opacity-40 uppercase tracking-widest mt-1">
+                    {bestCircuitLap.driver} ({bestCircuitLap.year})
+                  </p>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 
