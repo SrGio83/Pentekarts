@@ -6,7 +6,8 @@ import {
   Race,
   fetchCircuitById,
   fetchRaces,
-  fetchCircuitBestLaps
+  fetchCircuitBestLaps,
+  getFastestCircuitLap
 } from '../types';
 import {
   ChevronLeft,
@@ -73,7 +74,7 @@ const CircuitDetail = () => {
 
   const lengthMeters =
     circuit.length_m || (circuit.length_km ? Math.round(circuit.length_km * 1000) : null);
-  const lapRecord = circuit.lap_record || circuit.lap_record_time;
+  const bestCircuitLap = getFastestCircuitLap(bestLaps);
   const officialWeb = circuitRaces.find((r) => r.officialWeb)?.officialWeb;
 
   return (
@@ -110,10 +111,22 @@ const CircuitDetail = () => {
             <h3 className="text-xl italic font-black uppercase mb-4 flex items-center gap-2">
               <Info size={20} className="text-f1-red" /> INFORMACIÓN DEL CIRCUITO
             </h3>
-            <p className="text-f1-black/60 leading-relaxed">
-              {circuit.description ||
-                'Información detallada sobre el trazado y las características de este circuito oficial de Pentekarts.'}
-            </p>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+              {circuit.logo_url && (
+                <div className="w-24 h-24 shrink-0 bg-white rounded-sm p-2.5 flex items-center justify-center border border-f1-black/10 shadow-sm">
+                  <img
+                    src={circuit.logo_url}
+                    alt={`Logo de ${circuit.name}`}
+                    className="max-w-full max-h-full object-contain"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
+              <p className="text-f1-black/60 leading-relaxed m-0">
+                {circuit.description ||
+                  'Información detallada sobre el trazado y las características de este circuito oficial de Pentekarts.'}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-4">
@@ -228,12 +241,12 @@ const CircuitDetail = () => {
         </div>
         <div className="bg-white p-8 border-t-4 border-f1-red shadow-sm">
           <h4 className="text-xs font-black opacity-40 uppercase tracking-widest mb-2">
-            Récord de Vuelta
+            Mejor Tiempo
           </h4>
-          <p className="text-2xl font-black italic">{lapRecord || '--:--.---'}</p>
-          {circuit.lap_record_driver && (
+          <p className="text-2xl font-black italic">{bestCircuitLap?.time || '--:--.---'}</p>
+          {bestCircuitLap?.driver && (
             <p className="text-[10px] font-bold opacity-40 uppercase tracking-widest mt-1">
-              {circuit.lap_record_driver}
+              {bestCircuitLap.driver} ({bestCircuitLap.year})
             </p>
           )}
         </div>
