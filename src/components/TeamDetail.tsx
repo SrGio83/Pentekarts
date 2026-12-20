@@ -131,20 +131,12 @@ const TeamDetail = () => {
               <img src={team.logo || 'https://via.placeholder.com/150'} alt={team.name} className="max-w-full max-h-full object-contain" referrerPolicy="no-referrer" />
             </div>
             <div className="text-center md:text-left">
-              <div className="flex items-center justify-center md:justify-start gap-4 mb-4">
-                <span className="text-sm font-black uppercase tracking-[0.3em] text-f1-black/30">TEMPORADA {team.seasonYear}</span>
-              </div>
               <h1 className="text-3xl md:text-6xl italic font-black tracking-tighter leading-tight mb-4 break-words">{team.name}</h1>
               <div className="flex items-center justify-center md:justify-start gap-3">
                 <div className="w-12 h-1.5" style={{ backgroundColor: team.color }} />
                 <span className="text-xs font-bold uppercase tracking-widest text-f1-black/60">VALENCIA, ESPAÑA</span>
               </div>
             </div>
-          </div>
-          
-          {/* Rank Badge */}
-          <div className="absolute -top-6 -right-6 w-20 h-20 md:w-24 md:h-24 bg-f1-black text-white flex items-end justify-start p-4 md:p-6 rotate-45">
-            <span className="text-2xl md:text-3xl font-black italic -rotate-45 translate-x-1 translate-y-1">#{team.rank}</span>
           </div>
         </div>
       </div>
@@ -244,7 +236,23 @@ const TeamDetail = () => {
                     <div className="h-1 w-8 md:w-12" style={{ backgroundColor: team.color }} />
                   </div>
                   <h3 className="text-xl md:text-2xl font-display font-black italic leading-tight mb-4">
-                    {driver.name.split(' ')[0]} <span className="text-f1-red">{driver.name.split(' ').slice(1).join(' ')}</span>
+                    {(() => {
+                      const firstName = driver.firstName || driver.name.split(' ')[0];
+                      const lastName = driver.firstName
+                        ? driver.name.slice(driver.firstName.length).trim()
+                        : driver.name.split(' ').slice(1).join(' ');
+                      return (
+                        <>
+                          {firstName}{' '}
+                          {lastName && <span className="text-f1-red">{lastName}</span>}
+                          {driver.alias && (
+                            <span className="ml-2 text-base md:text-lg text-f1-black/50 font-display font-bold italic">
+                              "{driver.alias}"
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </h3>
                   <div className="flex items-center gap-6">
                     <div>
