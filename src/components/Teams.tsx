@@ -145,6 +145,9 @@ const Teams = () => {
                             className="bg-f1-black/5 px-3 py-1 rounded-sm text-xs font-bold tracking-wider border border-f1-black/5 text-f1-black hover:bg-f1-red hover:text-white transition-colors"
                           >
                             {driver.name}
+                            {driver.alias && (
+                              <span className="ml-1 opacity-70">"{driver.alias}"</span>
+                            )}
                           </Link>
                         ))}
                   </div>
