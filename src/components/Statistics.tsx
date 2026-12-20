@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Trophy, Timer, Award, Flag, MapPin, ChevronRight, Hash, Medal, Percent } from 'lucide-react';
-import { fetchGlobalStatistics } from '../types';
+import { fetchGlobalStatistics, formatDriverDisplayName } from '../types';
 
 interface StatEntry {
   id: number;
@@ -56,7 +56,7 @@ const Statistics = () => {
       data.lapsLed.forEach((lap: any) => {
         const driver = lap.drivers;
         if (!driver) return;
-        const name = `${driver.first_name} ${driver.last_name}`;
+        const name = formatDriverDisplayName(driver);
         lapsLedMap.set(lap.driver_id, { name, count: (lapsLedMap.get(lap.driver_id)?.count || 0) + 1 });
         if (lap.lap_number === 1) {
           firstLapsLedMap.set(lap.driver_id, { name, count: (firstLapsLedMap.get(lap.driver_id)?.count || 0) + 1 });
@@ -87,7 +87,7 @@ const Statistics = () => {
       data.results.forEach((res: any) => {
         const driver = res.drivers;
         if (!driver) return;
-        const name = `${driver.first_name} ${driver.last_name}`;
+        const name = formatDriverDisplayName(driver);
         const sessionName = res.race_sessions?.name || '';
         const sessionType = sessionName.startsWith('Carrera') ? 'Carrera' : (sessionName === 'Clasificación' ? 'Clasificación' : 'Otro');
 
