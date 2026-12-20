@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails, getFastestCircuitLap } from '../types';
+import { Race, fetchRaces, RaceSession, RaceResult, fetchSessions, fetchRaceResults, fetchSessionLaps, SessionLap, Video, fetchVideosBySession, fetchCircuitBestLaps, fetchCircuitDetails, getFastestCircuitLap, formatDriverDisplayName } from '../types';
 import { ChevronLeft, ChevronRight, MapPin, Calendar, ExternalLink, Info, Trophy, Timer, Hash, List, X, BarChart2, ZoomIn, ZoomOut, RotateCcw, Play, Copy, Check, FileText, Award, LineChart as LineChartIcon } from 'lucide-react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { fetchDrivers, Driver } from '../types';
@@ -130,7 +130,7 @@ const RaceDetail = () => {
     text += "----------------------------------------------------------------------\n";
     
     sessionResults.forEach(res => {
-      const driverName = `${(res as any).drivers?.first_name} ${(res as any).drivers?.last_name}`;
+      const driverName = formatDriverDisplayName((res as any).drivers);
       const pos = res.position.toString().padEnd(3);
       const name = driverName.padEnd(20);
       const kart = (res.kart_number || '-').toString().padEnd(4);
@@ -194,6 +194,24 @@ const RaceDetail = () => {
 
   const canShowLapChart = allSessionLaps.length > 0 && allSessionLaps.every(lap => lap.lap_position !== null);
 
+  const getLapChartDriverName = (driverId: number) => {
+    const resDriver = activeSessionId
+      ? (results[activeSessionId] || []).find(r => r.driver_id === driverId)
+      : undefined;
+    if ((resDriver as any)?.drivers) {
+      return formatDriverDisplayName((resDriver as any).drivers);
+    }
+    const driver = driversInfo.find(d => d.id === driverId);
+    if (driver) {
+      if (driver.alias) {
+        const first = driver.firstName || driver.name.split(' ')[0] || '';
+        return `${first} "${driver.alias}"`.trim();
+      }
+      return driver.name;
+    }
+    return `Piloto ${driverId}`;
+  };
+
   const prepareLapChartData = () => {
     if (!activeSessionId || !results[activeSessionId]) return [];
     
@@ -203,8 +221,7 @@ const RaceDetail = () => {
     // Lap 0: Grid Positions
     lapsByNumber[0] = { lap: 0 };
     sessionResults.forEach(res => {
-      const driver = driversInfo.find(d => d.id === res.driver_id);
-      const driverName = driver ? driver.name : `Piloto ${res.driver_id}`;
+      const driverName = getLapChartDriverName(res.driver_id);
       if (res.grid_position) {
         lapsByNumber[0][driverName] = res.grid_position;
       }
@@ -215,8 +232,7 @@ const RaceDetail = () => {
       if (!lapsByNumber[lap.lap_number]) {
         lapsByNumber[lap.lap_number] = { lap: lap.lap_number };
       }
-      const driver = driversInfo.find(d => d.id === lap.driver_id);
-      const driverName = driver ? driver.name : `Piloto ${lap.driver_id}`;
+      const driverName = getLapChartDriverName(lap.driver_id);
       lapsByNumber[lap.lap_number][driverName] = lap.lap_position;
       lapsByNumber[lap.lap_number][`${driverName}_time`] = lap.lap_time;
     });
@@ -225,7 +241,7 @@ const RaceDetail = () => {
   };
 
   const getDriverColor = (driverName: string) => {
-    const driver = driversInfo.find(d => d.name === driverName);
+    const driver = driversInfo.find(d => getLapChartDriverName(d.id) === driverName || d.name === driverName);
     return driver?.team?.color || '#ef4444';
   };
 
@@ -237,7 +253,7 @@ const RaceDetail = () => {
       if (pos) {
         const driver = driversInfo.find(d => d.id === res.driver_id);
         mapping[pos] = {
-          name: driver ? driver.name : `Piloto ${res.driver_id}`,
+          name: getLapChartDriverName(res.driver_id),
           color: driver?.team?.color || '#ef4444'
         };
       }
@@ -656,7 +672,7 @@ const RaceDetail = () => {
                         <tbody>
                           {sessionResults.length > 0 ? (
                             sessionResults.map((res, idx) => {
-                              const driverName = `${(res as any).drivers?.first_name} ${(res as any).drivers?.last_name}`;
+                              const driverName = formatDriverDisplayName((res as any).drivers);
                               const isSelected = compareMode && compareDriverIds.includes(res.driver_id);
                               const stickyCellBg = isSelected
                                 ? 'bg-[#fef2f2]'
@@ -821,7 +837,7 @@ const RaceDetail = () => {
                         const res = (results[activeSessionId!] || []).find(r => r.driver_id === id);
                         return (
                           <th key={id} className="p-4">
-                            {(res as any)?.drivers?.first_name} {(res as any)?.drivers?.last_name}
+                            {formatDriverDisplayName((res as any)?.drivers)}
                           </th>
                         );
                       })}
