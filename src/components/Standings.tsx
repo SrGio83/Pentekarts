@@ -136,6 +136,11 @@ const Standings = () => {
                                   className="text-sm md:text-base font-f1-bold font-bold italic tracking-tight hover:text-f1-red transition-colors text-f1-black leading-tight"
                                 >
                                   {driver.name}
+                                  {driver.alias && (
+                                    <span className="ml-1.5 text-xs md:text-sm text-f1-black/50 font-display font-bold italic">
+                                      "{driver.alias}"
+                                    </span>
+                                  )}
                                 </Link>
                                 <span className="text-[9px] font-bold text-f1-black/40 sm:hidden uppercase tracking-tighter">
                                   {team?.name || '--'}
