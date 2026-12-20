@@ -9,6 +9,7 @@ export interface Season {
 export interface Driver {
   id: number;
   name: string;
+  firstName?: string;
   alias?: string;
   teamId: number;
   points: number;
@@ -448,6 +449,7 @@ export const fetchDrivers = async (seasonYear?: string): Promise<Driver[]> => {
     return {
       id: dId,
       name: `${sd.drivers?.first_name || ''} ${sd.drivers?.last_name || ''}`.trim() || 'Piloto Desconocido',
+      firstName: sd.drivers?.first_name?.trim() || undefined,
       alias: sd.drivers?.alias_name?.trim() || undefined,
       teamId: Number(sd.team_id || 0),
       points: calculatedPoints,
@@ -612,7 +614,7 @@ export const fetchCircuitsBestTimes = async (): Promise<
         best_lap,
         position,
         fastest_lap,
-        drivers (first_name, last_name),
+        drivers (first_name, last_name, alias_name),
         race_sessions!inner (
           name,
           races!inner (
@@ -644,7 +646,7 @@ export const fetchCircuitsBestTimes = async (): Promise<
       if (!bestByCircuit[cid] || ms < bestByCircuit[cid].ms) {
         bestByCircuit[cid] = {
           time: r.best_lap,
-          driver: r.drivers ? `${r.drivers.first_name} ${r.drivers.last_name}`.trim() : 'Piloto Desconocido',
+          driver: formatDriverDisplayName(r.drivers),
           year: r.race_sessions?.races?.season_races?.[0]?.seasons?.year || 'TBD',
           ms
         };
@@ -716,7 +718,7 @@ export const fetchCircuitBestLaps = async (circuitId: number) => {
         kart_number,
         position,
         fastest_lap,
-        drivers (first_name, last_name),
+        drivers (first_name, last_name, alias_name),
         race_sessions!inner (
           name,
           races!inner (
@@ -736,7 +738,7 @@ export const fetchCircuitBestLaps = async (circuitId: number) => {
     }
 
     const process = (item: any) => ({
-      driver: item.drivers ? `${item.drivers.first_name} ${item.drivers.last_name}` : 'Piloto Desconocido',
+      driver: formatDriverDisplayName(item.drivers),
       time: item.best_lap,
       year: item.race_sessions?.races?.season_races?.[0]?.seasons?.year || 'TBD',
       kart: item.kart_number
@@ -1027,11 +1029,26 @@ export const fetchGames = async (): Promise<Game[]> => {
   return data || [];
 };
 
+export const formatDriverDisplayName = (driver?: {
+  first_name?: string | null;
+  last_name?: string | null;
+  alias_name?: string | null;
+} | null): string => {
+  if (!driver) return 'Piloto Desconocido';
+  const firstName = driver.first_name?.trim() || '';
+  const alias = driver.alias_name?.trim() || '';
+  const lastName = driver.last_name?.trim() || '';
+  if (alias) {
+    return `${firstName} "${alias}"`.trim();
+  }
+  return `${firstName} ${lastName}`.trim() || 'Piloto Desconocido';
+};
+
 export const fetchGlobalStatistics = async () => {
   // 1. Laps Led
   const { data: lapsLedData, error: lapsError } = await supabase
     .from('session_laps')
-    .select('driver_id, lap_number, drivers(first_name, last_name)')
+    .select('driver_id, lap_number, drivers(first_name, last_name, alias_name)')
     .eq('lap_position', 1);
 
   // 2. Session Positions & Fastest Laps & Races Disputed & Overtakes & Points
@@ -1043,7 +1060,7 @@ export const fetchGlobalStatistics = async () => {
       grid_position,
       points_earned,
       fastest_lap,
-      drivers(first_name, last_name),
+      drivers(first_name, last_name, alias_name),
       race_sessions(name),
       races(id, name, circuits(id, name))
     `);
@@ -1328,6 +1345,7 @@ export const fetchRaceResults = async (raceId: number, sessionId?: number): Prom
         id,
         first_name,
         last_name,
+        alias_name,
         image_url
       )
     `)
