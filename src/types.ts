@@ -126,6 +126,103 @@ export const fetchSeasons = async (): Promise<Season[]> => {
   return data || [];
 };
 
+const calculateDriverStandingsBySeason = async (
+  driverId: number,
+  seasonIds: Array<string | number>
+): Promise<Record<string, { points: number; rank: number }>> => {
+  const uniqueSeasonIds = Array.from(
+    new Set(
+      seasonIds
+        .filter((s) => s !== null && s !== undefined && String(s).trim() !== '')
+        .map((s) => String(s))
+    )
+  );
+  if (uniqueSeasonIds.length === 0) return {};
+
+  const [seasonDriversRes, seasonRacesRes] = await Promise.all([
+    supabase
+      .from('season_drivers')
+      .select('season_id, driver_id')
+      .in('season_id', uniqueSeasonIds),
+    supabase
+      .from('season_races')
+      .select('season_id, race_id')
+      .in('season_id', uniqueSeasonIds)
+  ]);
+
+  if (seasonDriversRes.error) {
+    console.error('Error fetching season drivers for standings:', seasonDriversRes.error);
+  }
+  if (seasonRacesRes.error) {
+    console.error('Error fetching season races for standings:', seasonRacesRes.error);
+    return {};
+  }
+
+  const seasonToDrivers: Record<string, Set<number>> = {};
+  (seasonDriversRes.data || []).forEach((sd: any) => {
+    const sId = String(sd.season_id);
+    if (!seasonToDrivers[sId]) seasonToDrivers[sId] = new Set();
+    seasonToDrivers[sId].add(Number(sd.driver_id));
+  });
+
+  const seasonToRaceIds: Record<string, Set<number>> = {};
+  const allRaceIdsSet = new Set<number>();
+  (seasonRacesRes.data || []).forEach((sr: any) => {
+    const sId = String(sr.season_id);
+    const rId = Number(sr.race_id);
+    if (!seasonToRaceIds[sId]) seasonToRaceIds[sId] = new Set();
+    seasonToRaceIds[sId].add(rId);
+    allRaceIdsSet.add(rId);
+  });
+
+  const allRaceIds = Array.from(allRaceIdsSet);
+  let resultsData: any[] = [];
+  if (allRaceIds.length > 0) {
+    const { data, error: resultsError } = await supabase
+      .from('race_results')
+      .select('driver_id, race_id, points_earned')
+      .in('race_id', allRaceIds);
+
+    if (resultsError) {
+      console.error('Error fetching race results for standings:', resultsError);
+      return {};
+    }
+    resultsData = data || [];
+  }
+
+  const standingsBySeason: Record<string, { points: number; rank: number }> = {};
+
+  uniqueSeasonIds.forEach((sId) => {
+    const raceSet = seasonToRaceIds[sId] || new Set<number>();
+    const driverPointsMap: Record<number, number> = {};
+
+    resultsData.forEach((r: any) => {
+      if (!raceSet.has(Number(r.race_id))) return;
+      const dId = Number(r.driver_id);
+      const pts = Number(r.points_earned || 0);
+      driverPointsMap[dId] = (driverPointsMap[dId] || 0) + pts;
+    });
+
+    const driverSet = seasonToDrivers[sId] || new Set<number>();
+    driverSet.add(Number(driverId));
+
+    const sortedBoard = Array.from(driverSet)
+      .map((dId) => ({
+        driverId: dId,
+        points: driverPointsMap[dId] || 0
+      }))
+      .sort((a, b) => b.points - a.points);
+
+    const driverIndex = sortedBoard.findIndex((entry) => entry.driverId === Number(driverId));
+    standingsBySeason[sId] = {
+      points: driverPointsMap[Number(driverId)] || 0,
+      rank: driverIndex >= 0 ? driverIndex + 1 : 0
+    };
+  });
+
+  return standingsBySeason;
+};
+
 export const fetchDriverById = async (id: number): Promise<Driver | null> => {
   // 1. Fetch base driver info
   const { data: driverBase, error: baseError } = await supabase
@@ -170,13 +267,22 @@ export const fetchDriverById = async (id: number): Promise<Driver | null> => {
   });
   const latestEntry = sortedEntries[0];
 
+  let latestSeasonPoints = 0;
+  let latestSeasonRank = 0;
+  if (latestEntry?.season_id) {
+    const seasonKey = String(latestEntry.season_id);
+    const standingsBySeason = await calculateDriverStandingsBySeason(id, [seasonKey]);
+    latestSeasonPoints = standingsBySeason[seasonKey]?.points || 0;
+    latestSeasonRank = standingsBySeason[seasonKey]?.rank || 0;
+  }
+
   return {
     id: driverBase.id,
     name: `${driverBase.first_name} ${driverBase.last_name || ''}`.trim(),
     alias: driverBase.alias_name?.trim() || undefined,
     teamId: latestEntry ? Number(latestEntry.team_id) : 0,
-    points: latestEntry ? latestEntry.points : 0,
-    rank: latestEntry ? latestEntry.rank : 0,
+    points: latestSeasonPoints,
+    rank: latestSeasonRank,
     image: driverBase.image_url || latestEntry?.image_url,
     seasonId: latestEntry ? latestEntry.season_id : undefined,
     seasonYear: latestEntry?.seasons?.year,
@@ -219,14 +325,22 @@ export const fetchDriverHistory = async (id: number) => {
     return yearB - yearA;
   });
 
-  return sortedData.map(entry => ({
-    seasonYear: entry.seasons?.year,
-    teamName: entry.teams?.name,
-    teamColor: entry.teams?.color_hex,
-    teamLogo: entry.teams?.logo_url,
-    points: entry.points,
-    rank: entry.rank
-  }));
+  const seasonIds = sortedData.map(entry => String(entry.season_id));
+  const standingsBySeason = await calculateDriverStandingsBySeason(id, seasonIds);
+
+  return sortedData.map(entry => {
+    const seasonKey = String(entry.season_id);
+    const standing = standingsBySeason[seasonKey];
+    return {
+      seasonId: entry.season_id,
+      seasonYear: entry.seasons?.year,
+      teamName: entry.teams?.name,
+      teamColor: entry.teams?.color_hex,
+      teamLogo: entry.teams?.logo_url,
+      points: standing?.points || 0,
+      rank: standing?.rank || 0
+    };
+  });
 };
 
 export const fetchTeams = async (seasonYear?: string): Promise<Team[]> => {
