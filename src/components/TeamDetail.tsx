@@ -9,7 +9,7 @@ const TeamDetail = () => {
   const { id } = useParams<{ id: string }>();
   const [team, setTeam] = useState<Team | null>(null);
   const [teamDrivers, setTeamDrivers] = useState<Driver[]>([]);
-  const [stats, setStats] = useState({ wins: 0, podiums: 0, poles: 0, totalPoints: 0 });
+  const [stats, setStats] = useState({ wins: 0, podiums: 0, poles: 0, totalPoints: 0, bestPosition: 0 });
   const [seasonalStats, setSeasonalStats] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -28,73 +28,140 @@ const TeamDetail = () => {
           .select(`
             driver_id,
             season_id,
-            points,
             seasons (year)
           `)
           .eq('team_id', numericId);
 
         if (!historyError && teamHistory) {
-          const driverIds = Array.from(new Set(teamHistory.map(h => h.driver_id)));
-          
-          // Fetch all race results for these drivers
-          const { data: results, error: resultsError } = await supabase
-            .from('race_results')
-            .select(`
-              position, 
-              grid_position, 
-              points_earned, 
-              driver_id,
-              race_id,
-              race_sessions!inner(
-                name
-              ),
-              races (
-                race_date
-              )
-            `)
-            .in('driver_id', driverIds);
+          const driverIds = Array.from(new Set(teamHistory.map(h => Number(h.driver_id))));
+          const seasonIds = Array.from(
+            new Set(
+              teamHistory
+                .map(h => h.season_id)
+                .filter(Boolean)
+                .map(s => String(s))
+            )
+          );
 
-          if (!resultsError && results) {
-            // We need to filter results to only those where the driver was in THIS team during THAT season
-            const validResults = results.filter(r => {
-              const raceData = Array.isArray(r.races) ? r.races[0] : r.races;
-              const raceYear = raceData?.race_date ? new Date(raceData.race_date).getFullYear().toString() : null;
-              return teamHistory.some(h => h.driver_id === r.driver_id && (h.seasons as any)?.year === raceYear);
-            });
+          // Map each race_id to its season via season_races (same as Standings and DriverProfile)
+          const [seasonRacesRes, resultsRes] = await Promise.all([
+            seasonIds.length > 0
+              ? supabase
+                  .from('season_races')
+                  .select('season_id, race_id')
+                  .in('season_id', seasonIds)
+              : Promise.resolve({ data: [] as any[], error: null }),
+            driverIds.length > 0
+              ? supabase
+                  .from('race_results')
+                  .select(`
+                    position,
+                    grid_position,
+                    points_earned,
+                    driver_id,
+                    race_id,
+                    race_sessions!inner(
+                      name
+                    )
+                  `)
+                  .in('driver_id', driverIds)
+              : Promise.resolve({ data: [] as any[], error: null })
+          ]);
 
-            const carreraResults = validResults.filter(r => (r.race_sessions as any).name?.startsWith('Carrera'));
-            
-            // Total Stats
-            const totalWins = carreraResults.filter(r => r.position === 1).length;
-            const totalPodiums = carreraResults.filter(r => r.position >= 1 && r.position <= 3).length;
-            const totalPoles = validResults.filter(r => (r.race_sessions as any).name === 'Clasificación' && r.position === 1).length;
-            const totalPoints = teamHistory.reduce((acc, h) => acc + (h.points || 0), 0);
+          if (seasonRacesRes.error) {
+            console.error('Error fetching season races for team:', seasonRacesRes.error);
+          }
 
-            setStats({ wins: totalWins, podiums: totalPodiums, poles: totalPoles, totalPoints });
+          if (!resultsRes.error) {
+            const seasonRacesData = seasonRacesRes.data || [];
+            const results = resultsRes.data || [];
 
-            // Seasonal Stats
-            const seasonsMap = new Map();
+            const seasonYearMap = new Map<string, string>();
+            const seasonDriversMap = new Map<string, Set<number>>();
+            const seasonsMap = new Map<
+              string,
+              { year: string; wins: number; podiums: number; poles: number; points: number; bestPosition: number }
+            >();
+
             teamHistory.forEach(h => {
+              const sId = String(h.season_id);
               const year = (h.seasons as any)?.year;
+              if (!year) return;
+              seasonYearMap.set(sId, year);
+              if (!seasonDriversMap.has(sId)) {
+                seasonDriversMap.set(sId, new Set());
+              }
+              seasonDriversMap.get(sId)!.add(Number(h.driver_id));
               if (!seasonsMap.has(year)) {
-                seasonsMap.set(year, { year, wins: 0, podiums: 0, poles: 0, points: 0 });
+                seasonsMap.set(year, { year, wins: 0, podiums: 0, poles: 0, points: 0, bestPosition: 0 });
               }
-              seasonsMap.get(year).points += (h.points || 0);
             });
 
-            validResults.forEach(r => {
-              const raceData = Array.isArray(r.races) ? r.races[0] : r.races;
-              const year = raceData?.race_date ? new Date(raceData.race_date).getFullYear().toString() : null;
-              if (year && seasonsMap.has(year)) {
-                const s = seasonsMap.get(year);
-                if ((r.race_sessions as any).name?.startsWith('Carrera')) {
-                  if (r.position === 1) s.wins++;
-                  if (r.position >= 1 && r.position <= 3) s.podiums++;
+            const raceToSeasonIds = new Map<number, string[]>();
+            seasonRacesData.forEach((sr: any) => {
+              const rId = Number(sr.race_id);
+              const sId = String(sr.season_id);
+              if (!raceToSeasonIds.has(rId)) {
+                raceToSeasonIds.set(rId, []);
+              }
+              raceToSeasonIds.get(rId)!.push(sId);
+            });
+
+            let totalWins = 0;
+            let totalPodiums = 0;
+            let totalPoles = 0;
+            let totalPoints = 0;
+            let bestPosition = 0;
+
+            results.forEach(r => {
+              const rId = Number(r.race_id);
+              const dId = Number(r.driver_id);
+              const matchingSeasons = (raceToSeasonIds.get(rId) || []).filter(sId =>
+                seasonDriversMap.get(sId)?.has(dId)
+              );
+
+              if (matchingSeasons.length === 0) return;
+
+              const sessionName = (r.race_sessions as any)?.name || '';
+              const isCarrera = sessionName.startsWith('Carrera');
+              const isClasificacion = sessionName === 'Clasificación';
+              const pos = Number(r.position);
+              const pts = Number(r.points_earned || 0);
+
+              matchingSeasons.forEach(sId => {
+                const year = seasonYearMap.get(sId);
+                if (!year || !seasonsMap.has(year)) return;
+                const s = seasonsMap.get(year)!;
+
+                s.points += pts;
+                totalPoints += pts;
+
+                if (isCarrera) {
+                  if (pos === 1) {
+                    s.wins++;
+                    totalWins++;
+                  }
+                  if (pos >= 1 && pos <= 3) {
+                    s.podiums++;
+                    totalPodiums++;
+                  }
+                  if (pos > 0) {
+                    if (s.bestPosition === 0 || pos < s.bestPosition) {
+                      s.bestPosition = pos;
+                    }
+                    if (bestPosition === 0 || pos < bestPosition) {
+                      bestPosition = pos;
+                    }
+                  }
                 }
-                if ((r.race_sessions as any).name === 'Clasificación' && r.position === 1) s.poles++;
-              }
+                if (isClasificacion && pos === 1) {
+                  s.poles++;
+                  totalPoles++;
+                }
+              });
             });
 
+            setStats({ wins: totalWins, podiums: totalPodiums, poles: totalPoles, totalPoints, bestPosition });
             setSeasonalStats(Array.from(seasonsMap.values()).sort((a, b) => b.year.localeCompare(a.year)));
           }
         }
@@ -163,7 +230,7 @@ const TeamDetail = () => {
         <div className="bg-f1-black/5 p-8 rounded-sm border-t-4" style={{ borderColor: team.color }}>
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
             <h2 className="text-xl italic font-black uppercase">ESTADÍSTICAS HISTÓRICAS</h2>
-            <div className="flex gap-6">
+            <div className="flex flex-wrap gap-6">
               <div className="text-center">
                 <span className="block text-[8px] font-black opacity-40 uppercase tracking-widest">TOTAL VICTORIAS</span>
                 <span className="text-2xl font-display font-black italic text-f1-red">{stats.wins}</span>
@@ -176,6 +243,10 @@ const TeamDetail = () => {
                 <span className="block text-[8px] font-black opacity-40 uppercase tracking-widest">TOTAL POLES</span>
                 <span className="text-2xl font-display font-black italic">{stats.poles}</span>
               </div>
+              <div className="text-center">
+                <span className="block text-[8px] font-black opacity-40 uppercase tracking-widest">MEJOR POSICIÓN</span>
+                <span className="text-2xl font-display font-black italic">{stats.bestPosition ? `#${stats.bestPosition}` : '--'}</span>
+              </div>
             </div>
           </div>
 
@@ -187,6 +258,7 @@ const TeamDetail = () => {
                   <th className="pb-4">VICTORIAS</th>
                   <th className="pb-4">PODIOS</th>
                   <th className="pb-4">POLES</th>
+                  <th className="pb-4">MEJOR POS.</th>
                   <th className="pb-4 text-right">PUNTOS</th>
                 </tr>
               </thead>
@@ -197,6 +269,7 @@ const TeamDetail = () => {
                     <td className="py-4 font-bold">{s.wins}</td>
                     <td className="py-4 font-bold">{s.podiums}</td>
                     <td className="py-4 font-bold">{s.poles}</td>
+                    <td className="py-4 font-bold">{s.bestPosition ? `#${s.bestPosition}` : '--'}</td>
                     <td className="py-4 text-right font-display font-black italic text-lg text-f1-red">{s.points}</td>
                   </tr>
                 ))}
