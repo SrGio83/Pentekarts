@@ -269,7 +269,7 @@ const TeamDetail = () => {
                     <td className="py-4 font-bold">{s.wins}</td>
                     <td className="py-4 font-bold">{s.podiums}</td>
                     <td className="py-4 font-bold">{s.poles}</td>
-                    <td className="py-4 font-bold">{s.bestPosition ? `#${s.bestPosition}` : '--'}</td>
+                    <td className="py-4 font-bold">{s.bestPosition ? `${s.bestPosition}` : '--'}</td>
                     <td className="py-4 text-right font-display font-black italic text-lg text-f1-red">{s.points}</td>
                   </tr>
                 ))}
