@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { fetchDrivers, fetchTeams, fetchLatestRace, fetchSiteSettings, getMadridTimestamp, Driver, Team, Race, SiteSettings } from '../types';
+import { fetchDrivers, fetchTeams, fetchLatestRace, fetchSiteSettings, fetchSeasons, getLatestSeason, getMadridTimestamp, Driver, Team, Race, SiteSettings } from '../types';
 import Countdown from './Countdown';
 
 const Hero = () => {
@@ -11,19 +11,26 @@ const Hero = () => {
   const [nextRace, setNextRace] = useState<Race | null>(null);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [countdownExpired, setCountdownExpired] = useState(false);
-  const currentSeason = '2026';
+  const [currentSeason, setCurrentSeason] = useState<string>('');
 
   useEffect(() => {
-    fetchDrivers(currentSeason).then(drivers => {
-      if (drivers.length > 0) setLeader(drivers[0]);
-    });
-    fetchTeams(currentSeason).then(teams => {
-      if (teams.length > 0) setConstructorsLeader(teams[0]);
-    });
-    fetchLatestRace(currentSeason).then(race => {
-      setNextRace(race);
-    });
     fetchSiteSettings().then(setSettings);
+    fetchSeasons().then(seasons => {
+      const latest = getLatestSeason(seasons);
+      if (!latest) return;
+      const latestYear = latest.year;
+      setCurrentSeason(latestYear);
+
+      fetchDrivers(latestYear).then(drivers => {
+        if (drivers.length > 0) setLeader(drivers[0]);
+      });
+      fetchTeams(latestYear).then(teams => {
+        if (teams.length > 0) setConstructorsLeader(teams[0]);
+      });
+      fetchLatestRace(latestYear).then(race => {
+        setNextRace(race);
+      });
+    });
   }, []);
 
   const raceDate = nextRace?.race_date || nextRace?.rawDate;
@@ -53,7 +60,9 @@ const Hero = () => {
         >
           <div className="flex items-center gap-2 mb-4">
             <span className="bg-f1-red text-white text-[10px] font-black uppercase px-2 py-0.5 tracking-tighter">EN DIRECTO</span>
-            <span className="text-f1-black/60 text-xs font-bold uppercase tracking-widest">TEMPORADA {currentSeason}</span>
+            <span className="text-f1-black/60 text-xs font-bold uppercase tracking-widest">
+              {currentSeason ? `TEMPORADA ${currentSeason}` : 'TEMPORADA'}
+            </span>
           </div>
           
           <h1 className="text-6xl md:text-8xl mb-6 leading-[0.9] italic text-f1-black uppercase font-f1-wide">
