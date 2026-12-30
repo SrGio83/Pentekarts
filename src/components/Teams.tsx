@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { Team, Driver, Season, fetchTeams, fetchDrivers, fetchSeasons } from '../types';
+import { Team, Driver, Season, fetchTeams, fetchDrivers, fetchSeasons, getLatestSeason } from '../types';
 import { ChevronRight, RefreshCw, Users as UsersIcon } from 'lucide-react';
 
 const Teams = () => {
   const [teams, setTeams] = useState<Team[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [selectedSeason, setSelectedSeason] = useState<string>('2026');
+  const [selectedSeason, setSelectedSeason] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   const loadData = () => {
+    if (!selectedSeason) return;
     setLoading(true);
     console.log('Teams component: Fetching data for season', selectedSeason);
     Promise.all([
@@ -32,13 +33,17 @@ const Teams = () => {
   useEffect(() => {
     fetchSeasons().then(data => {
       setSeasons(data);
-      if (data.length > 0 && !data.find(s => s.year === selectedSeason)) {
-        setSelectedSeason(data[data.length - 1].year);
+      const latest = getLatestSeason(data);
+      if (latest) {
+        setSelectedSeason(latest.year);
+      } else {
+        setLoading(false);
       }
     });
   }, []);
 
   useEffect(() => {
+    if (!selectedSeason) return;
     loadData();
   }, [selectedSeason]);
 
