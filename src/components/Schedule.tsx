@@ -1,25 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { Race, Season, fetchRaces, fetchSeasons } from '../types';
+import { Race, Season, fetchRaces, fetchSeasons, getLatestSeason } from '../types';
 import { MapPin, Calendar as CalendarIcon, ChevronRight, CheckCircle2 } from 'lucide-react';
 
 const Schedule = () => {
   const [races, setRaces] = useState<Race[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [selectedSeason, setSelectedSeason] = useState<string>('2026');
+  const [selectedSeason, setSelectedSeason] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchSeasons().then(data => {
       setSeasons(data);
-      if (data.length > 0 && !data.find(s => s.year === selectedSeason)) {
-        setSelectedSeason(data[data.length - 1].year);
+      const latest = getLatestSeason(data);
+      if (latest) {
+        setSelectedSeason(latest.year);
+      } else {
+        setLoading(false);
       }
     });
   }, []);
 
   useEffect(() => {
+    if (!selectedSeason) return;
     setLoading(true);
     fetchRaces(selectedSeason).then(data => {
       setRaces(data);
