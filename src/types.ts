@@ -126,6 +126,11 @@ export const fetchSeasons = async (): Promise<Season[]> => {
   return data || [];
 };
 
+export const getLatestSeason = (seasons: Season[]): Season | null => {
+  if (!seasons || seasons.length === 0) return null;
+  return [...seasons].sort((a, b) => parseInt(b.year, 10) - parseInt(a.year, 10))[0];
+};
+
 const calculateDriverStandingsBySeason = async (
   driverId: number,
   seasonIds: Array<string | number>
