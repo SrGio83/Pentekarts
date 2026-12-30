@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Driver, fetchDriverById, fetchDriverHistory, fetchDrivers, fetchDriverStats, calculateMedian, fetchSeasons } from '../types';
+import { Driver, fetchDriverById, fetchDriverHistory, fetchDrivers, fetchDriverStats, calculateMedian, fetchSeasons, getLatestSeason } from '../types';
 import { supabase } from '../supabaseClient';
 import { Trophy, Award, MapPin, ChevronLeft, Calendar, Users, GitCompare, X, Search, Hash, Timer, FileText, LineChart as ChartIcon, TrendingUp, Flag } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Dot } from 'recharts';
@@ -28,7 +28,7 @@ const DriverProfile = () => {
   });
   
   // Current season state
-  const [currentSeason, setCurrentSeason] = useState<string>('2026');
+  const [currentSeason, setCurrentSeason] = useState<string>('');
   const [currentSeasonDrivers, setCurrentSeasonDrivers] = useState<Driver[]>([]);
 
   // Comparison state
@@ -41,11 +41,9 @@ const DriverProfile = () => {
 
   useEffect(() => {
     fetchSeasons().then(async (seasonsData) => {
-      let seasonYear = '2026';
-      if (seasonsData && seasonsData.length > 0) {
-        const sorted = [...seasonsData].sort((a, b) => parseInt(a.year) - parseInt(b.year));
-        seasonYear = sorted[sorted.length - 1].year;
-      }
+      const latest = getLatestSeason(seasonsData);
+      if (!latest) return;
+      const seasonYear = latest.year;
       setCurrentSeason(seasonYear);
       try {
         const cDrivers = await fetchDrivers(seasonYear);
@@ -135,22 +133,22 @@ const DriverProfile = () => {
     const currentSeasonDriver = currentSeasonDrivers.find(d => d.id === driverId);
     const dynamicCurrentPts = currentSeasonDriver?.points;
 
-    let hasCurrentSeasonInHistory = false;
+    const seenSeasons = new Set<string>();
     let sum = 0;
 
     historyList.forEach(entry => {
-      if (String(entry.seasonYear) === String(currentSeason)) {
-        hasCurrentSeasonInHistory = true;
-        const pts = (dynamicCurrentPts !== undefined && dynamicCurrentPts !== null && dynamicCurrentPts > 0)
-          ? dynamicCurrentPts
-          : (entry.points || 0);
-        sum += pts;
+      const yearKey = String(entry.seasonYear);
+      if (seenSeasons.has(yearKey)) return;
+      seenSeasons.add(yearKey);
+
+      if (yearKey === String(currentSeason) && dynamicCurrentPts !== undefined && dynamicCurrentPts !== null) {
+        sum += dynamicCurrentPts;
       } else {
-        sum += (entry.points || 0);
+        sum += Number(entry.points || 0);
       }
     });
 
-    if (!hasCurrentSeasonInHistory && dynamicCurrentPts && dynamicCurrentPts > 0) {
+    if (!seenSeasons.has(String(currentSeason)) && dynamicCurrentPts !== undefined && dynamicCurrentPts !== null && dynamicCurrentPts > 0) {
       sum += dynamicCurrentPts;
     }
 
